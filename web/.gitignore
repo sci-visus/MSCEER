@@ -1,0 +1,2 @@
+# dist/ is ignored repo-wide; this one is the published single-file build
+!/dist/

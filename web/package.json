@@ -1,0 +1,15 @@
+{
+  "name": "msceer-web",
+  "private": true,
+  "description": "MSCEER's 2D on-demand accurate Morse-Smale gradient in plain JavaScript (no dependencies, no build step).",
+  "type": "module",
+  "scripts": {
+    "test": "node test/same_as_reference.mjs && node test/parity_cpp.mjs && node test/simplify_check.mjs && node tools/build_embed.mjs --check",
+    "build": "node tools/build_embed.mjs",
+    "test:reference": "node test/same_as_reference.mjs",
+    "test:parity": "node test/parity_cpp.mjs",
+    "test:simplify": "node test/simplify_check.mjs",
+    "bench": "node bench/bench.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

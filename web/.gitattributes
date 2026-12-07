@@ -1,0 +1,2 @@
+# keep the published bundle byte-exact on every platform (its SHA-256 is quoted in INTEGRATION.md)
+dist/msceer-background.js -text

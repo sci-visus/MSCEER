@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MSCEER background: embedding example</title>
+<style>
+  html, body { margin: 0; background: #0b1324; color: #e2e8f0; font: 15px/1.5 system-ui, sans-serif; }
+  .hero { position: relative; min-height: 70vh; overflow: hidden;
+    background: radial-gradient(120% 90% at 70% 10%, #3b1d3a 0%, #172340 45%, #0b1324 100%); }
+  canvas.contours { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hero-inner { position: relative; padding: 20vh 6vw; max-width: 40rem; }
+</style>
+</head>
+<body>
+<!-- The single-file bundle, as another site would use it: one script, one canvas, one call. -->
+<section class="hero">
+  <canvas class="contours" aria-hidden="true" data-strength="1"></canvas>
+  <div class="hero-inner"><h1>Embedding example</h1><p>dist/msceer-background.js on a plain page.</p></div>
+</section>
+<script src="../../dist/msceer-background.js"></script>
+<script>
+  document.querySelectorAll('canvas.contours').forEach((c) =>
+    MSCEERBackground.mount(c, { strength: parseFloat(c.dataset.strength || '1') }));
+</script>
+</body>
+</html>

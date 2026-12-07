@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MSCEER: animated Morse-Smale background</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0b1324; color: #e2e8f0; font: 15px/1.5 system-ui, sans-serif; }
+  .hero { position: relative; height: 100vh; overflow: hidden;
+    background: radial-gradient(120% 90% at 70% 10%, #3b1d3a 0%, #172340 45%, #0b1324 100%); }
+  canvas.contours { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .copy { position: absolute; left: 6vw; top: 30vh; max-width: 40rem; pointer-events: none; }
+  .copy h1 { font-size: clamp(2rem, 4vw, 3.4rem); line-height: 1.1; margin: 0 0 1rem; }
+  .copy p { color: #cbd5e1; margin: 0; }
+  .panel { position: absolute; right: 1rem; bottom: 1rem; background: rgba(11,19,36,.82); border: 1px solid #334155;
+    border-radius: 8px; padding: .6rem .8rem; font-size: 13px; display: grid; gap: .35rem; width: 19rem; box-sizing: border-box; }
+  .panel label { display: flex; gap: .5rem; align-items: center; }
+  .panel label.knob { display: grid; grid-template-columns: 5.5rem 1fr 2.4rem; }
+  .panel label.knob span { color: #94a3b8; text-align: right; font-variant-numeric: tabular-nums; }
+  .panel fieldset { border: 1px solid #334155; border-radius: 6px; margin: 0; padding: .3rem .5rem .45rem; display: grid; gap: .3rem; }
+  .panel legend { color: #94a3b8; padding: 0 .3rem; }
+  .panel output { font-variant-numeric: tabular-nums; color: #94a3b8; white-space: pre; }
+  .legend span { display: inline-flex; align-items: center; gap: .3rem; margin-right: .7rem; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+</style>
+</head>
+<body>
+<section class="hero">
+  <canvas class="contours"></canvas>
+  <div class="copy">
+    <h1>Morse-Smale complex, every frame</h1>
+    <p>Contours of a drifting field, its minima, saddles and maxima, and the separatrices between them,
+       computed with MSCEER's on-demand accurate gradient in plain JavaScript.</p>
+  </div>
+  <div class="panel">
+    <div class="legend">
+      <span><i class="dot" style="background:#ef4444"></i>max</span>
+      <span><i class="dot" style="background:#fff"></i>saddle</span>
+      <span><i class="dot" style="background:#60a5fa"></i>min</span>
+    </div>
+    <label>Field
+      <select id="field"><option value="orbits" selected>Orbiting blobs</option><option value="drift">Drifting blobs</option></select>
+    </label>
+    <fieldset id="orbitKnobs">
+      <legend>Orbiting blobs</legend>
+      <label class="knob">Blobs <input type="range" id="count" min="1" max="16" step="1" value="15"><span></span></label>
+      <label class="knob">Speed <input type="range" id="speed" min="0" max="0.2" step="0.005" value="0.04"><span></span></label>
+      <label class="knob">Gravity <input type="range" id="gravity" min="0" max="10" step="0.1" value="4"><span></span></label>
+      <label class="knob">Tether <input type="range" id="tether" min="0.02" max="1.5" step="0.01" value="0.34"><span></span></label>
+      <label class="knob">Size <input type="range" id="size" min="0.4" max="2" step="0.05" value="0.8"><span></span></label>
+      <label class="knob">Pulse rate <input type="range" id="pulse" min="0" max="10" step="0.1" value="4"><span></span></label>
+      <label><input type="checkbox" id="showBlobs"> Show blob centres and sigmas</label>
+      <button id="reseed" type="button">New orbits</button>
+    </fieldset>
+    <label class="knob">Frame rate <input type="range" id="fps" min="5" max="60" step="1" value="60"><span></span></label>
+    <label class="knob">Persistence <input type="range" id="persistence" min="0" max="0.2" step="0.002" value="0.04"><span></span></label>
+    <label class="knob">Smoothing <input type="range" id="smooth" min="0" max="80" step="1" value="63"><span></span></label>
+    <label>Cell size
+      <select id="cell"><option value="14">14 px</option><option value="10">10 px</option><option value="8" selected>8 px</option></select>
+    </label>
+    <label><input type="checkbox" id="debug"> Show V-path cells and numeric lines</label>
+    <label><input type="checkbox" id="hidenew"> Hide criticals made by constrained CLS</label>
+    <label><input type="checkbox" id="pause"> Pause</label>
+    <output id="stats"></output>
+  </div>
+</section>
+<script type="module">
+  import { mountContours } from './contours.mjs';
+  import { makeOrbitField } from '../../src/fields/orbits.mjs';
+  import { makeBlobField } from '../../src/fields/blobs.mjs';
+  const canvas = document.querySelector('canvas.contours'), stats = document.getElementById('stats');
+  const marginFor = (cell) => Math.ceil(112 / cell);   // ~112 px of field beyond each edge
+  const orbits = makeOrbitField(), drift = makeBlobField();
+  let acc = [], stamps = [];
+  const widget = mountContours(canvas, {
+    cell: 8, margin: marginFor(8), field: orbits, speed: 0.04, fps: 60, persistence: 0.04, smooth: 63,
+    onStats(s) {
+      acc.push(s.msc); if (acc.length > 50) acc.shift();
+      stamps.push(performance.now()); if (stamps.length > 30) stamps.shift();
+      const fps = stamps.length > 1 ? 1000 * (stamps.length - 1) / (stamps[stamps.length - 1] - stamps[0]) : 0;
+      const med = [...acc].sort((a, b) => a - b)[acc.length >> 1];
+      // fixed-width fields (figure spaces) so the readout does not shift as numbers grow
+      const pad = (v, n) => String(v).padStart(n, ' ');
+      stats.textContent = `grid ${s.grid[0]}×${s.grid[1]}  ${pad(fps.toFixed(0), 2)} fps\n`
+        + `${pad(s.crit, 3)} critical  ${pad(s.arcs, 3)} arcs  ${pad(s.cancelled, 3)} cancelled\n`
+        + `MSC ${pad(s.msc.toFixed(1), 4)} ms (median ${pad(med.toFixed(1), 4)})  draw ${pad(s.draw.toFixed(1), 4)}`;
+    },
+  });
+  window.widget = widget;   // for the console: widget.inspect()
+  const knobs = document.getElementById('orbitKnobs');
+  document.getElementById('field').onchange = (e) => {
+    const f = e.target.value === 'orbits' ? orbits : drift;
+    knobs.disabled = f !== orbits; widget.setOptions({ field: f });
+  };
+  // sliders: the value readout next to each, and live updates
+  for (const id of ['count', 'speed', 'gravity', 'tether', 'size', 'pulse', 'smooth', 'persistence', 'fps']) {
+    const el = document.getElementById(id), out = el.nextElementSibling;
+    const apply = () => {
+      out.textContent = el.value;
+      if (['speed', 'smooth', 'persistence', 'fps'].includes(id)) widget.setOptions({ [id]: +el.value });
+      else { orbits.set({ [id]: +el.value }); widget.setOptions({}); }
+    };
+    el.oninput = apply; apply();
+  }
+  document.getElementById('showBlobs').onchange = (e) => widget.setOptions({ showBlobs: e.target.checked });
+  document.getElementById('reseed').onclick = () => { orbits.set({ seed: orbits.params.seed + 1 }); widget.setOptions({}); };
+  document.getElementById('cell').onchange = (e) => { const cell = +e.target.value; acc = []; widget.setOptions({ cell, margin: marginFor(cell) }); };
+  document.getElementById('debug').onchange = (e) => widget.setOptions({ debug: e.target.checked });
+  document.getElementById('hidenew').onchange = (e) => widget.setOptions({ hideNew: e.target.checked });
+  document.getElementById('pause').onchange = (e) => widget.setOptions({ paused: e.target.checked });
+</script>
+</body>
+</html>
